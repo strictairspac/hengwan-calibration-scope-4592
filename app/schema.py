@@ -1,4 +1,4 @@
-VERSION = 1
+VERSION = 2
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents (
@@ -70,13 +70,37 @@ CREATE TABLE IF NOT EXISTS impressions (
     created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS responses (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
     impression TEXT NOT NULL REFERENCES impressions(id) ON DELETE CASCADE,
     item TEXT NOT NULL,
     event TEXT NOT NULL,
     created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (impression, item, event)
+    UNIQUE (impression, item, event)
 );
 CREATE INDEX IF NOT EXISTS changes_by_document ON changes(document_id, change_no DESC);
 CREATE INDEX IF NOT EXISTS impression_actor ON impressions(actor, generation);
 CREATE INDEX IF NOT EXISTS journal_generation ON journal(generation, event DESC);
+CREATE INDEX IF NOT EXISTS responses_receipt ON responses(impression, item, seq DESC);
 """
+
+# Version 1 stored receipts in a WITHOUT ROWID table, whose implicit rowid is
+# ordered by the primary key instead of insertion order.  Replay the rows into
+# the new table so the "last receipt" rule keeps its real arrival order.
+MIGRATIONS = {
+    1: """
+CREATE TABLE responses_v2 (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    impression TEXT NOT NULL REFERENCES impressions(id) ON DELETE CASCADE,
+    item TEXT NOT NULL,
+    event TEXT NOT NULL,
+    created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (impression, item, event)
+);
+INSERT INTO responses_v2(impression, item, event, created)
+SELECT impression, item, event, created FROM responses
+ORDER BY rowid;
+DROP TABLE responses;
+ALTER TABLE responses_v2 RENAME TO responses;
+CREATE INDEX responses_receipt ON responses(impression, item, seq DESC);
+""",
+}

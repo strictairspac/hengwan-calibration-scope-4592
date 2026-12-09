@@ -19,6 +19,9 @@
 | POST | /v1/operate | command、payload、expected_generation |
 | GET | /v1/audit | after |
 | GET | /v1/measurements | generation |
+| GET | /v1/review | 无参数，整批月度复盘 |
+
+`/v1/review` 仅 publisher 可调用，在一个只读快照里跑完所有已发布代次。每条候选只按最后一次业务回执（`selected`/`completed`/`rejected`，`opened` 不算业务结果）归入一个结果；每张询价总体验权重为 1，按候选数均分，空询价保留零权重。返回唯一主比例（询价加权完成率）和统一动作：低于 0.10 为 `add_candidates`，低于 0.20 为 `rectify`，否则 `pass`，无可用非空询价时为 `no_data`。候选侧与询价侧共用同一主比例。
 
 变更请求需指定 Idempotency-Key。同账号使用相同键重放内容会读回原结果。换内容须换键。
 输入错误、未授权、版本冲突分别返回 400、401/403、409。错误响应带 error 和 message。

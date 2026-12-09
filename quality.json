@@ -97,6 +97,30 @@
       ]
     },
     {
+      "name": "月度复盘与主比例",
+      "paths": [
+        "app/review.py",
+        "app/observability.py",
+        "app/schema.py",
+        "app/db.py"
+      ],
+      "tests": [
+        "tests/test_review.py::ReviewAccountingTests::test_last_business_receipt_wins_and_no_double_count",
+        "tests/test_review.py::ReviewAccountingTests::test_each_inquiry_keeps_total_weight_one_and_empty_stays_included",
+        "tests/test_review.py::ReviewAccountingTests::test_unresolved_candidates_reconcile_the_totals",
+        "tests/test_review.py::ReviewAccountingTests::test_single_main_ratio_drives_both_sides_and_thresholds",
+        "tests/test_review.py::ReviewAccountingTests::test_empty_only_generation_has_undefined_main_ratio",
+        "tests/test_review.py::ReviewAccountingTests::test_corrupt_receipt_on_unexposed_item_is_rejected",
+        "tests/test_review.py::ReviewAccountingTests::test_repeated_runs_are_identical",
+        "tests/test_review.py::GenerationAttributionTests::test_late_receipt_stays_in_its_own_generation_and_publish_is_isolated",
+        "tests/test_review.py::GenerationAttributionTests::test_batch_review_keeps_generations_separate",
+        "tests/test_review.py::GenerationAttributionTests::test_concurrent_publish_and_backfilled_receipt_never_loses_data",
+        "tests/test_review.py::SchemaMigrationTests::test_v1_without_rowid_table_migrates_to_ordered_receipts",
+        "tests/test_entry_points.py::HttpTests::test_review_endpoint_requires_publisher",
+        "tests/test_entry_points.py::CliTests::test_cli_review_reports_single_main_ratio"
+      ]
+    },
+    {
       "name": "领域检索与履约",
       "paths": [
         "app/service.py",
@@ -154,6 +178,22 @@
     {
       "risk": "游标翻页期间的新变化打乱当前批次复核",
       "test": "tests/test_deltas.py::DeltaTests.test_page_bounds_do_not_move_with_new_writes"
+    },
+    {
+      "risk": "同一条候选先选中后完成被重复计入两个状态",
+      "test": "tests/test_review.py::ReviewAccountingTests::test_last_business_receipt_wins_and_no_double_count"
+    },
+    {
+      "risk": "WITHOUT ROWID 回执表的隐式 rowid 按主键排序，无法表达最后一次回执",
+      "test": "tests/test_review.py::SchemaMigrationTests::test_v1_without_rowid_table_migrates_to_ordered_receipts"
+    },
+    {
+      "risk": "空结果询价被剔除后询价加权主比例分母失真",
+      "test": "tests/test_review.py::ReviewAccountingTests::test_each_inquiry_keeps_total_weight_one_and_empty_stays_included"
+    },
+    {
+      "risk": "新证书发布与补记回执并发时回执跨代次或丢失",
+      "test": "tests/test_review.py::GenerationAttributionTests::test_concurrent_publish_and_backfilled_receipt_never_loses_data"
     }
   ]
 }

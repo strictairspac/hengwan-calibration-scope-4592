@@ -18,6 +18,7 @@ python3 -m app --actor demo-viewer --role viewer search examples/dirty-query.jso
 python3 -m app operate examples/operation.json --key sample-operation
 python3 -m app --actor demo-viewer --role viewer search examples/after-query.json
 python3 -m app deltas --limit 4
+python3 -m app review
 python3 -m unittest
 ```
 
@@ -32,6 +33,15 @@ python3 -m unittest
 - 过滤证书覆盖空档和资质暂停。
 - 签发临时资质暂停。
 - 为采购输出剩余候选和交期。
+
+## 月度复盘口径
+
+`python3 -m app review` 与 `GET /v1/review` 在单个只读事务内汇总全部已发布代次。
+
+- 一条候选（曝光/条目对）只按**最后一次业务回执**归入 `selected`、`completed`、`rejected` 之一；先选中后完成只计一次完成，`opened` 不是业务结果，未产生业务回执的候选计入未决并参与对账。
+- 每张询价（一次曝光）的体验权重恒为 1，按其候选数均分；空结果询价保留在分母内、权重为 0。
+- 主比例只有一个：询价加权完成率。候选侧、询价侧都按它执行——低于 0.10 补候选（`add_candidates`），低于 0.20 整改（`rectify`），否则 `pass`；没有非空询价时为 `no_data`。候选口径的比例同时给出，仅用于核对。
+- 回执按其所属曝光固定归在一个代次；新证书发布与补记并发时，补记不会跨代次，同代次重跑结果一致。
 
 ## HTTP 服务
 
@@ -65,6 +75,7 @@ app/                  Python 应用入口、命令和 HTTP 服务
   search.py           请求读取固定代次并分发给领域引擎
   mutations.py        在同一事务内执行领域操作和重新发布
   feedback.py        曝光与反馈登记
+  review.py          月度复盘：最后回执归类、询价等权与单一主比例
   journal.py         幂等回执和审计事件
   domain/            本业务查询、写入规则与演示数据
     contracts.py    项目约定、演示数据和可用操作

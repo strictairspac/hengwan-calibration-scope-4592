@@ -30,6 +30,7 @@ def parser():
     responses.add_argument("input")
     metrics = commands.add_parser("measurements", help="Read indicators for a released version")
     metrics.add_argument("generation", type=int)
+    commands.add_parser("review", help="Month-end review across every released generation")
     changes = commands.add_parser("deltas", help="Page through staged change metadata")
     changes.add_argument("--after", type=int, default=0)
     changes.add_argument("--ceiling", type=int)

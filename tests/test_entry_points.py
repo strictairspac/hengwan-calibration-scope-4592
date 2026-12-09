@@ -73,6 +73,16 @@ class HttpTests(CatalogCase):
         status, _, _ = self.request("GET", "/v1/audit?after=1&after=2", PUBLISH_TOKEN)
         self.assertEqual(status, 400)
 
+    def test_review_endpoint_requires_publisher(self):
+        for token in (VIEW_TOKEN, EDIT_TOKEN):
+            self.assertEqual(self.request("GET", "/v1/review", token)[0], 403)
+        status, _, body = self.request("GET", "/v1/review", PUBLISH_TOKEN)
+        self.assertEqual(status, 200)
+        self.assertEqual(body["generation_count"], 1)
+        self.assertIn("main_ratio", body)
+        self.assertEqual(body["summaries"][0]["thresholds"],
+                         {"add_candidates_below": 0.1, "rectify_below": 0.2})
+
 
 class CliTests(CatalogCase):
     def run_cli(self, *args, input_json=None):
@@ -97,3 +107,14 @@ class CliTests(CatalogCase):
         denied = self.run_cli("--role", "viewer", "audit")
         self.assertEqual(denied.returncode, 2)
         self.assertIn("error", json.loads(denied.stderr))
+
+    def test_cli_review_reports_single_main_ratio(self):
+        self.seed()
+        result = self.run_cli("review")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["generation_count"], 1)
+        self.assertIsNone(report["main_ratio"])
+        self.assertEqual(report["decision"], "no_data")
+        denied = self.run_cli("--role", "viewer", "review")
+        self.assertEqual(denied.returncode, 2)

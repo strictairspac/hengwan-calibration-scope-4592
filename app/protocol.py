@@ -55,6 +55,8 @@ def dispatch_get(service, actor, path, query):
         return {"events": service.events(actor, query_integer(query, "after", 0))}
     if path == "/v1/measurements":
         return service.measurements(actor, query_integer(query, "generation"))
+    if path == "/v1/review":
+        return service.review(actor)
     raise Missing("No such endpoint")
 
 

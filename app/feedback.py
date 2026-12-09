@@ -1,4 +1,4 @@
-from collections import Counter
+from sqlite3 import IntegrityError
 from uuid import uuid4
 
 from app.errors import BusinessError, Forbidden, Missing
@@ -28,15 +28,21 @@ def record(db, actor, payload):
         raise Forbidden("Impression belongs to a different actor")
     if item not in load(row["ids"]):
         raise BusinessError("Item was absent from the recorded response")
-    saved = db.execute("INSERT OR IGNORE INTO responses(impression,item,event) VALUES (?,?,?)",
-                       (key, item, event)).rowcount == 1
+    # A receipt belongs to exactly one impression/generation.  The unique
+    # constraint turns a retried receipt into an idempotent no-op instead of
+    # double counting or attaching the item to a different exposure.
+    try:
+        db.execute(
+            "INSERT INTO responses(impression,item,event) VALUES (?,?,?)",
+            (key, item, event))
+    except IntegrityError as error:
+        exists = db.execute(
+            "SELECT 1 FROM responses WHERE impression=? AND item=? AND event=?",
+            (key, item, event)).fetchone()
+        if exists is None:
+            raise BusinessError("Feedback could not be recorded") from error
+        saved = False
+    else:
+        saved = True
     return {"impression_id": key, "item_id": item, "event": event,
             "generation": row["generation"], "recorded": saved}
-
-
-def aggregate(db, generation):
-    impressions = db.execute("SELECT COUNT(*) FROM impressions WHERE generation=?", (generation,)).fetchone()[0]
-    events = Counter({row[0]: row[1] for row in db.execute(
-        "SELECT event,COUNT(*) FROM responses JOIN impressions ON impressions.id=responses.impression "
-        "WHERE generation=? GROUP BY event ORDER BY event", (generation,))})
-    return {"generation": generation, "impressions": impressions, "events": dict(events)}

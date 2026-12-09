@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from app.errors import Unavailable
-from app.schema import SCHEMA, VERSION
+from app.schema import MIGRATIONS, SCHEMA, VERSION
 
 
 class Store:
@@ -23,11 +23,18 @@ class Store:
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if version > VERSION:
                 raise Unavailable("Database was written by a newer version")
-            if version != VERSION:
+            if version == 0:
                 for statement in SCHEMA.split(";"):
                     if statement.strip():
                         db.execute(statement)
                 db.execute(f"PRAGMA user_version={VERSION}")
+            else:
+                while version < VERSION:
+                    for statement in MIGRATIONS[version].split(";"):
+                        if statement.strip():
+                            db.execute(statement)
+                    version += 1
+                    db.execute(f"PRAGMA user_version={version}")
 
     @contextmanager
     def transaction(self, write=False, prepare=False):

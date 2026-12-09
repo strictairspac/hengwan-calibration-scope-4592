@@ -31,3 +31,5 @@ target/
 *.o
 *.obj
 .DS_Store
+tmp-bench/
+tmp-cli/
